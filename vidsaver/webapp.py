@@ -219,6 +219,11 @@ class Api:
         else:
             subprocess.Popen(["xdg-open", os.path.dirname(path) if os.path.isfile(path) else path])
 
+    def open_licenses(self) -> None:
+        base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
+        d = base / "licenses"
+        self.reveal(str(d if d.exists() else Path(__file__).resolve().parent.parent / "licenses"))
+
     # ---------------------------------------------------------- engine
     def update_engine(self) -> dict:
         try:

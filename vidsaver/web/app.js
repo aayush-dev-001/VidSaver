@@ -292,6 +292,7 @@
   $("#setThumb").addEventListener("change", (e) => { save({ thumbnail: e.target.checked }); S.thumb = e.target.checked; });
   $("#setClip").addEventListener("change", (e) => save({ watch_clipboard: e.target.checked }));
   $("#setFolderBtn").addEventListener("click", async () => { const f = await api.pick_folder(); if (f) { S.settings.folder = f; $("#setFolder").textContent = f; } });
+  $("#licBtn").addEventListener("click", () => api.open_licenses());
   $("#updBtn").addEventListener("click", async () => {
     const b = $("#updBtn"); b.classList.add("loading"); b.disabled = true;
     const r = await api.update_engine(); b.classList.remove("loading"); b.disabled = false;
@@ -355,7 +356,7 @@
       start: async (req) => { const id = "j" + Math.random().toString(16).slice(2, 8); VS.onEvent("job", { id, title: req.title, status: "running", quality: req.quality, audio_kbps: req.audio_kbps, created: Date.now() / 1000, thumb_url: req.thumb_url, count: 1, files: [] });
         let p = 0; const t = setInterval(() => { p += 9; VS.onEvent("progress", { id, status: "downloading", percent: Math.min(p, 100), speed: 4.2e6, eta: Math.max(0, (100 - p) / 9), index: 1, count: 1 }); if (p >= 100) { clearInterval(t); VS.onEvent("job", { id, status: "done", size: 288e6, finished: Date.now() / 1000, files: ["/x/a.mp4"] }); } }, 400); return id; },
       cancel_job: async () => {}, set_settings: async (p) => Object.assign(settings, p), pick_folder: async () => null, clipboard: async () => "",
-      open_path: async () => {}, reveal: async () => {}, update_engine: async () => ({ ok: true, changed: false, version: "2026.11.23" }), clear_history: async () => {},
+      open_path: async () => {}, reveal: async () => {}, open_licenses: async () => {}, update_engine: async () => ({ ok: true, changed: false, version: "2026.11.23" }), clear_history: async () => {},
     };
   }
 
