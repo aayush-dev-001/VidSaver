@@ -20,6 +20,9 @@ jobs:
           - os: macos-latest
             name: macos-arm64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    # GitHub sometimes has no Apple Silicon capacity; the macOS .dmg can also be built locally, so it must not block
+    continue-on-error: ${{ matrix.name == 'macos-arm64' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -40,6 +43,7 @@ jobs:
       - name: Self-test packaged app (real download of a Creative Commons video)
         # non-blocking: YouTube sometimes asks datacenter IPs (CI runners) to sign in
         continue-on-error: true
+        timeout-minutes: 6
         shell: bash
         run: |
           mkdir -p selftest

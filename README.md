@@ -6,11 +6,17 @@ Desktop app (Windows + macOS) to save online videos as MP4 or MP3, built on [yt-
 > Respect the website's terms and creators' copyright. DRM-protected content is not supported.
 
 ## Features
-- Quality: Best / 1080p / 720p / 480p as MP4 (H.264 + AAC first, so it plays everywhere), or audio-only MP3 (192 kbps)
+- Cinema-style interface (HTML/CSS in a native window: WebView2 on Windows, WebKit on macOS) with dark and light themes
+- Paste, ⌘/Ctrl+V anywhere, clipboard suggestion, or drag a link onto the window
+- Real file size shown for every quality before you download
+- Pick exactly which videos of a playlist you want
+- Library of finished downloads (open file / show in folder / retry), 1–3 downloads at once
+- Quality: 4K / 1440p (VP9/AV1) and 1080p / 720p / 480p / 360p (H.264 + AAC, plays everywhere) as MP4, or MP3 at 128 / 192 / 320 kbps
 - Whole playlists (saved into a folder named after the playlist)
 - Subtitles (English / Hindi, SRT) — best effort, a missing language never fails the download
 - Thumbnail (JPG)
 - Download queue with progress, speed, ETA, cancel; remembers folder and options
+- Windows needs the Microsoft Edge WebView2 Runtime (built into Windows 11 and updated Windows 10); the installer checks for it
 - **Update engine** button: fetches the newest yt-dlp (+ yt-dlp-ejs) from PyPI, used after restart
 - Everything bundled: ffmpeg, Deno (JavaScript runtime yt-dlp needs for YouTube), no extra installs
 

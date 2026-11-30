@@ -31,5 +31,25 @@ Name: "{group}\VidSaver"; Filename: "{app}\VidSaver.exe"
 Name: "{group}\Uninstall VidSaver"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\VidSaver"; Filename: "{app}\VidSaver.exe"; Tasks: desktopicon
 
+[Code]
+// The UI runs in Microsoft Edge WebView2 (built into Windows 11 and updated Windows 10). Warn if it is missing.
+function WebView2Installed(): Boolean;
+var v: String;
+begin
+  Result := RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', v) or
+            RegQueryStringValue(HKCU, 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', v);
+  Result := Result and (v <> '') and (v <> '0.0.0.0');
+end;
+
+function InitializeSetup(): Boolean;
+var code: Integer;
+begin
+  Result := True;
+  if not WebView2Installed() then
+    if MsgBox('VidSaver needs the Microsoft Edge WebView2 Runtime, which is not installed on this PC.' + #13#10 +
+              'Open the Microsoft download page now? (Install it, then run VidSaver.)', mbConfirmation, MB_YESNO) = IDYES then
+      ShellExec('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOW, ewNoWait, code);
+end;
+
 [Run]
 Filename: "{app}\VidSaver.exe"; Description: "Launch VidSaver"; Flags: nowait postinstall skipifsilent

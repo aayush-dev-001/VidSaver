@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VidSaver</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="beam" aria-hidden="true"></div>
+<div class="app">
+
+  <!-- film-strip rail -->
+  <nav class="rail" aria-label="Main">
+    <div class="sprockets" aria-hidden="true"></div>
+    <div class="brand" title="VidSaver">
+      <svg viewBox="0 0 48 48" class="reel" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" class="reel-rim"/>
+        <circle cx="24" cy="24" r="4" class="reel-hub"/>
+        <circle cx="24" cy="12.5" r="5" class="reel-hole"/><circle cx="34" cy="18.3" r="5" class="reel-hole"/>
+        <circle cx="34" cy="29.7" r="5" class="reel-hole"/><circle cx="24" cy="35.5" r="5" class="reel-hole"/>
+        <circle cx="14" cy="29.7" r="5" class="reel-hole"/><circle cx="14" cy="18.3" r="5" class="reel-hole"/>
+      </svg>
+    </div>
+    <button class="nav on" data-view="download" title="Download">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <span>Grab</span><i class="badge" id="activeBadge" hidden>0</i>
+    </button>
+    <button class="nav" data-view="library" title="Library">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 4v5m8-5v5m-6 4 4 2.5-4 2.5z"/></svg>
+      <span>Library</span>
+    </button>
+    <button class="nav" data-view="settings" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>Settings</span>
+    </button>
+    <div class="rail-foot" id="engineDot" title="Engine">
+      <i class="dot"></i><span id="engineMini">engine</span>
+    </div>
+  </nav>
+
+  <main class="stage">
+
+    <!-- ============ DOWNLOAD ============ -->
+    <section class="view on" id="view-download">
+      <header class="hero reveal">
+        <p class="eyebrow"><span class="rec"></span>Now showing</p>
+        <h1>Paste a link.<br><em>Keep the reel.</em></h1>
+      </header>
+
+      <form class="marquee reveal" id="urlForm" autocomplete="off">
+        <svg viewBox="0 0 24 24" class="link-ico"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+        <input id="url" type="url" spellcheck="false" placeholder="https://www.youtube.com/watch?v=…" aria-label="Video or playlist link">
+        <label class="chip-toggle" title="Download the whole playlist">
+          <input type="checkbox" id="playlist"><span>Playlist</span>
+        </label>
+        <button type="button" class="ghost" id="pasteBtn">Paste</button>
+        <button type="submit" class="go" id="analyzeBtn"><span>Analyze</span>
+          <svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+      </form>
+      <p class="hint reveal" id="hint">Tip: press <kbd id="kbdMod">⌘</kbd><kbd>V</kbd> anywhere or drop a link on the window.</p>
+      <button class="clip" id="clipChip" hidden></button>
+
+      <div id="result"></div>
+
+      <div class="section-head" id="activeHead" hidden>
+        <h2>On the projector</h2><span class="count" id="activeCount"></span>
+      </div>
+      <div class="jobs" id="jobs"></div>
+    </section>
+
+    <!-- ============ LIBRARY ============ -->
+    <section class="view" id="view-library">
+      <header class="page-head">
+        <div><p class="eyebrow">Archive</p><h1 class="h-page">Library</h1></div>
+        <div class="head-tools">
+          <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+            <input id="libSearch" placeholder="Search your downloads"></div>
+          <button class="ghost" id="clearHist">Clear</button>
+        </div>
+      </header>
+      <div class="lib" id="lib"></div>
+    </section>
+
+    <!-- ============ SETTINGS ============ -->
+    <section class="view" id="view-settings">
+      <header class="page-head"><div><p class="eyebrow">Booth controls</p><h1 class="h-page">Settings</h1></div></header>
+      <div class="settings" id="settings">
+        <div class="set-card wide">
+          <div><h3>Save downloads to</h3><p class="mono path" id="setFolder"></p></div>
+          <button class="ghost" id="setFolderBtn">Change folder</button>
+        </div>
+        <div class="set-card">
+          <h3>Default video quality</h3>
+          <div class="seg" id="setQuality"></div>
+        </div>
+        <div class="set-card">
+          <h3>MP3 bitrate</h3>
+          <div class="seg" id="setKbps"></div>
+        </div>
+        <div class="set-card">
+          <h3>Downloads at once</h3>
+          <div class="seg" id="setConc"></div>
+        </div>
+        <div class="set-card">
+          <h3>Theme</h3>
+          <div class="seg" id="setTheme"></div>
+        </div>
+        <div class="set-card">
+          <h3>Extras by default</h3>
+          <label class="switch"><input type="checkbox" id="setSubs"><i></i><span>Subtitles</span></label>
+          <label class="switch"><input type="checkbox" id="setThumb"><i></i><span>Save thumbnail</span></label>
+          <label class="switch"><input type="checkbox" id="setClip"><i></i><span>Offer links from the clipboard</span></label>
+        </div>
+        <div class="set-card">
+          <h3>Subtitle languages</h3>
+          <div class="langs" id="setLangs"></div>
+        </div>
+        <div class="set-card wide engine">
+          <div>
+            <h3>Engine</h3>
+            <p class="mono" id="engineInfo"></p>
+            <p class="muted small">Sites change often. If a link stops working, update the engine and restart VidSaver.</p>
+          </div>
+          <button class="go small" id="updBtn"><span>Update engine</span></button>
+        </div>
+        <div class="set-card wide note">
+          <p>Download only videos you own, Creative&nbsp;Commons videos, or videos you have permission to save. Respect each site's terms and creators' copyright. DRM-protected content is not supported.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="drop" id="drop" hidden><div><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><p>Drop the link</p></div></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

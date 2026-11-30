@@ -15,15 +15,14 @@ if not IS_WIN:
     for t in ("ffmpeg", "deno"):
         os.chmod(f"build/tools/{t}", 0o755)
 
-datas = [("assets/icon.png", "assets")] + collect_data_files("yt_dlp_ejs")
+datas = [("assets/icon.png", "assets"), ("vidsaver/web", "vidsaver/web")] + collect_data_files("yt_dlp_ejs")
 binaries = [(f"build/tools/ffmpeg{EXT}", "tools"), (f"build/tools/deno{EXT}", "tools")]
 hidden = []
-for pkg in ("curl_cffi",):
+for pkg in ("curl_cffi", "webview"):
     d, b, h = collect_all(pkg); datas += d; binaries += b; hidden += h
 
 a = Analysis(["main.py"], pathex=["."], binaries=binaries, datas=datas, hiddenimports=hidden,
-             excludes=["tkinter", "PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.Qt3DCore",
-                       "PySide6.QtQuick", "PySide6.QtQml", "PySide6.QtMultimedia", "PySide6.QtPdf"],
+             excludes=["tkinter", "PySide6", "PyQt5", "PyQt6", "qtpy"],
              noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="VidSaver", console=False,
@@ -31,5 +30,6 @@ exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="VidSaver", console=Fa
 coll = COLLECT(exe, a.binaries, a.datas, name="VidSaver", upx=False)
 if IS_MAC:
     app = BUNDLE(coll, name="VidSaver.app", icon="assets/icon.icns", bundle_identifier="app.vidsaver.desktop",
-                 info_plist={"CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "1",
-                             "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0"})
+                 info_plist={"CFBundleShortVersionString": "1.1.0", "CFBundleVersion": "1",
+                             "NSHighResolutionCapable": True, "LSMinimumSystemVersion": "12.0",
+                             "CFBundleName": "VidSaver", "CFBundleDisplayName": "VidSaver"})

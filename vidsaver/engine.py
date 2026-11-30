@@ -89,97 +89,158 @@ def engine_version() -> str:
 
 
 # ---------------------------------------------------------------- job options
-QUALITIES = {
-    "Best (MP4)": None,
-    "1080p (MP4)": 1080,
-    "720p (MP4)": 720,
-    "480p (MP4)": 480,
-    "Audio only (MP3)": "mp3",
-}
+# quality keys used by the UI; legacy labels kept for the --selftest and older settings
+QUALITY_KEYS = ["best", "2160", "1440", "1080", "720", "480", "360", "mp3"]
+LEGACY = {"Best (MP4)": "best", "1080p (MP4)": "1080", "720p (MP4)": "720", "480p (MP4)": "480", "Audio only (MP3)": "mp3"}
+QUALITIES = dict(LEGACY)            # kept for older callers
 
 
 @dataclass
 class JobOptions:
     url: str
     folder: str
-    quality: str = "Best (MP4)"
+    quality: str = "best"
     playlist: bool = False
+    items: str | None = None           # yt-dlp playlist_items, e.g. "1,3,5-7"
     subtitles: bool = False
     sub_langs: list[str] = field(default_factory=lambda: ["en", "hi"])
     thumbnail: bool = False
+    audio_kbps: int = 192
 
 
 class Cancelled(Exception):
     pass
 
 
-def build_ydl_opts(job: JobOptions, progress_hook=None, log=None) -> dict:
-    q = QUALITIES.get(job.quality)
+def _qkey(q: str) -> str:
+    return LEGACY.get(q, q)
+
+
+def video_selector(h: int | None) -> str:
+    f = f"[height<={h}]" if h else ""
+    if h is None or h > 1080:
+        # Best / 1440p / 4K: highest resolution first (YouTube serves >1080p only as VP9/AV1), still muxed to MP4
+        return f"bv*{f}+ba[ext=m4a]/bv*{f}+ba/b{f}/b"
+    # up to 1080p: H.264 + AAC first so the MP4 plays everywhere; fall back to any codec
+    return f"bv*{f}[vcodec^=avc1]+ba[ext=m4a]/bv*{f}[ext=mp4]+ba[ext=m4a]/bv*{f}+ba/b{f}/b"
+
+
+def _base_opts() -> dict:
+    o: dict = {"quiet": True, "no_warnings": True}
+    if ffmpeg_path():
+        o["ffmpeg_location"] = ffmpeg_path()
+    if deno_path():
+        o["js_runtimes"] = {"deno": {"path": deno_path()}}
+    return o
+
+
+def build_ydl_opts(job: JobOptions, progress_hook=None, log=None, post_hook=None) -> dict:
+    q = _qkey(job.quality)
     tmpl = "%(playlist_index&{} - |)s%(title).150B [%(id)s].%(ext)s"
     if job.playlist:
         tmpl = "%(playlist_title|Playlist).80B/" + tmpl
-    opts: dict = {
+    opts = _base_opts()
+    opts.update({
         "outtmpl": {"default": str(Path(job.folder) / tmpl)},
         "noplaylist": not job.playlist,
         "ignoreerrors": "only_download" if job.playlist else False,
-        "windowsfilenames": True,
-        "continuedl": True,
-        "retries": 5,
-        "fragment_retries": 5,
-        "concurrent_fragment_downloads": 4,
-        "quiet": True,
-        "no_warnings": False,
-        "noprogress": True,
-        "postprocessors": [],
-    }
-    ff = ffmpeg_path()
-    if ff:
-        opts["ffmpeg_location"] = ff
-    dn = deno_path()
-    if dn:
-        opts["js_runtimes"] = {"deno": {"path": dn}}
+        "windowsfilenames": True, "continuedl": True, "retries": 5, "fragment_retries": 5,
+        "concurrent_fragment_downloads": 4, "no_warnings": False, "noprogress": True, "postprocessors": [],
+    })
+    if job.playlist and job.items:
+        opts["playlist_items"] = job.items
     if q == "mp3":
         opts["format"] = "bestaudio/best"
-        opts["postprocessors"].append({"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"})
+        opts["postprocessors"].append({"key": "FFmpegExtractAudio", "preferredcodec": "mp3",
+                                       "preferredquality": str(job.audio_kbps)})
     else:
-        h = f"[height<={q}]" if q else ""
-        # H.264 + AAC first so the MP4 plays everywhere (Windows Media Player, QuickTime, phones); fall back to any codec
-        opts["format"] = (f"bv*{h}[vcodec^=avc1]+ba[ext=m4a]/bv*{h}[ext=mp4]+ba[ext=m4a]/"
-                          f"bv*{h}+ba/b{h}/b")
+        opts["format"] = video_selector(None if q == "best" else int(q))
         opts["merge_output_format"] = "mp4"
     if job.thumbnail:
-        opts.update(writethumbnail=True)
+        opts["writethumbnail"] = True
         opts["postprocessors"].append({"key": "FFmpegThumbnailsConvertor", "format": "jpg", "when": "before_dl"})
     if progress_hook:
         opts["progress_hooks"] = [progress_hook]
+    if post_hook:
+        opts["post_hooks"] = [post_hook]
     if log:
         opts["logger"] = log
     return opts
 
 
+def _estimate(info: dict) -> dict:
+    """Approximate output size per quality key, using the same selector the download uses."""
+    sizes: dict[str, int | None] = {}
+    fmts = info.get("formats") or []
+    if not fmts:
+        return sizes
+    dur = info.get("duration") or 0
+
+    def fsize(f):
+        s = f.get("filesize") or f.get("filesize_approx")
+        if not s and f.get("tbr") and dur:
+            s = f["tbr"] * 1000 / 8 * dur
+        return int(s) if s else None
+    with yt_dlp.YoutubeDL(_base_opts()) as ydl:
+        for key in QUALITY_KEYS:
+            try:
+                sel = "bestaudio/best" if key == "mp3" else video_selector(None if key == "best" else int(key))
+                picked = list(ydl.build_format_selector(sel)({"formats": fmts, "has_merged_format": False}))
+                if not picked:
+                    continue
+                p = picked[0]
+                parts = p.get("requested_formats") or [p]
+                if key == "mp3":
+                    sizes[key] = int(dur * 192000 / 8) if dur else fsize(parts[0])
+                else:
+                    tot = [fsize(x) for x in parts]
+                    sizes[key] = sum(t for t in tot if t) or None
+                    sizes[key + "_h"] = max((x.get("height") or 0) for x in parts) or None
+            except Exception:
+                continue
+    return sizes
+
+
 def probe(url: str, playlist: bool) -> dict:
-    """Title / thumbnail / duration / entry count without downloading."""
-    opts = {"quiet": True, "skip_download": True, "noplaylist": not playlist, "extract_flat": "in_playlist"}
-    if ffmpeg_path():
-        opts["ffmpeg_location"] = ffmpeg_path()
-    dn = deno_path()
-    if dn:
-        opts["js_runtimes"] = {"deno": {"path": dn}}
+    """Everything the UI shows before downloading: title, channel, thumbnail, duration, views, sizes per quality,
+    and for playlists the list of entries."""
+    opts = _base_opts()
+    opts.update(skip_download=True, noplaylist=not playlist, extract_flat="in_playlist")
     with yt_dlp.YoutubeDL(opts) as ydl:
         info = ydl.extract_info(url, download=False)
     entries = info.get("entries")
-    return {
+    out = {
         "title": info.get("title") or url,
         "uploader": info.get("uploader") or info.get("channel") or "",
         "duration": info.get("duration"),
-        "thumbnail": info.get("thumbnail") or (info.get("thumbnails") or [{}])[-1].get("url"),
-        "count": len(list(entries)) if entries is not None else 1,
+        "views": info.get("view_count"),
+        "upload_date": info.get("upload_date"),
+        "thumbnail": info.get("thumbnail") or ((info.get("thumbnails") or [{}])[-1].get("url")),
         "is_playlist": entries is not None,
+        "webpage_url": info.get("webpage_url") or url,
+        "max_height": max((f.get("height") or 0 for f in info.get("formats") or []), default=0) or None,
     }
+    if entries is not None:
+        items = []
+        for i, e in enumerate(entries, 1):
+            if not e:
+                continue
+            th = e.get("thumbnails") or []
+            items.append({"index": i, "id": e.get("id"), "title": e.get("title") or f"Video {i}",
+                          "duration": e.get("duration"), "thumbnail": (th[-1]["url"] if th else None)})
+        out["entries"] = items
+        out["count"] = len(items)
+        if not out["thumbnail"] and items:
+            out["thumbnail"] = items[0]["thumbnail"]
+    else:
+        out["count"] = 1
+        out["sizes"] = _estimate(info)
+    return out
 
 
-def download(job: JobOptions, on_progress=None, should_cancel=None, log=None) -> int:
-    """Runs the job. on_progress(dict) gets: status, filename, percent, speed, eta, index, count. Returns error code."""
+def download(job: JobOptions, on_progress=None, should_cancel=None, log=None, on_file=None) -> int:
+    """Runs the job. on_progress(dict): status, filename, title, percent, speed, eta, downloaded, total, index, count.
+    on_file(path) is called with every final file. Returns yt-dlp's error code."""
     def hook(d):
         if should_cancel and should_cancel():
             raise Cancelled()
@@ -189,16 +250,13 @@ def download(job: JobOptions, on_progress=None, should_cancel=None, log=None) ->
         done = d.get("downloaded_bytes") or 0
         info = d.get("info_dict") or {}
         on_progress({
-            "status": d.get("status"),
-            "filename": Path(d.get("filename") or "").name,
-            "title": info.get("title", ""),
-            "percent": (done / total * 100) if total else None,
-            "speed": d.get("speed"),
-            "eta": d.get("eta"),
-            "index": info.get("playlist_index") or 1,
-            "count": info.get("n_entries") or 1,
+            "status": d.get("status"), "filename": Path(d.get("filename") or "").name,
+            "title": info.get("title", ""), "thumbnail": info.get("thumbnail"),
+            "percent": (done / total * 100) if total else None, "speed": d.get("speed"), "eta": d.get("eta"),
+            "downloaded": done, "total": total or None,
+            "index": info.get("playlist_index") or 1, "count": info.get("n_entries") or 1,
         })
-    opts = build_ydl_opts(job, hook, log)
+    opts = build_ydl_opts(job, hook, log, post_hook=(lambda fp: on_file(fp)) if on_file else None)
     with yt_dlp.YoutubeDL(opts) as ydl:
         rc = ydl.download([job.url])
     if job.subtitles and not (should_cancel and should_cancel()):
