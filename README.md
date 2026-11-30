@@ -36,7 +36,14 @@ Windows installer: run `iscc installer.iss` after the PyInstaller build (Inno Se
 
 Push a tag like `v1.0.0` to publish both to a GitHub Release.
 
-## First launch on another Mac
-The app is not notarised (needs a paid Apple Developer ID), so macOS will warn the first time:
-right-click VidSaver.app → **Open** → **Open**, or run `xattr -dr com.apple.quarantine /Applications/VidSaver.app`.
-Windows SmartScreen may show "Windows protected your PC" → **More info** → **Run anyway** (unsigned installer).
+## First launch (unsigned app)
+VidSaver is not signed with a paid Apple Developer ID / Windows code-signing certificate yet, so the OS warns once.
+
+**macOS** — "Apple could not verify "VidSaver" is free of malware…":
+1. Click **Done** (not Move to Trash).
+2. Open **System Settings → Privacy & Security**, scroll down to *"VidSaver was blocked…"* and click **Open Anyway**, then confirm.
+3. Or in Terminal: `xattr -dr com.apple.quarantine /Applications/VidSaver.app`
+
+(On current macOS the old right-click → Open shortcut no longer bypasses this.)
+
+**Windows** — SmartScreen "Windows protected your PC": click **More info → Run anyway**.
