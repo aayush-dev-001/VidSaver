@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     strategy:
@@ -34,6 +37,19 @@ jobs:
         run: python -c "from vidsaver import engine as E; print(E.engine_version(), bool(E.ffmpeg_path()), bool(E.deno_path()))"
       - name: Build app
         run: pyinstaller --noconfirm vidsaver.spec
+      - name: Self-test packaged app (real download of a Creative Commons video)
+        # non-blocking: YouTube sometimes asks datacenter IPs (CI runners) to sign in
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p selftest
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pwsh -Command '$p = Start-Process -FilePath "dist/VidSaver/VidSaver.exe" -ArgumentList "--selftest","https://www.youtube.com/watch?v=aqz-KE-bpKQ","selftest" -Wait -PassThru; exit $p.ExitCode'
+          else
+            dist/VidSaver.app/Contents/MacOS/VidSaver --selftest "https://www.youtube.com/watch?v=aqz-KE-bpKQ" selftest
+          fi
+          ls -la selftest
+          test -n "$(ls selftest/*.mp4 2>/dev/null)"
       - name: Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
