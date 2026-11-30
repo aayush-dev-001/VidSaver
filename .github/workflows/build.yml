@@ -1,0 +1,60 @@
+name: Build installers
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "APP_VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_ENV; else echo "APP_VERSION=1.0.0" >> $GITHUB_ENV; fi
+      - name: Smoke test engine
+        run: python -c "from vidsaver import engine as E; print(E.engine_version(), bool(E.ffmpeg_path()), bool(E.deno_path()))"
+      - name: Build app
+        run: pyinstaller --noconfirm vidsaver.spec
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dmg && cp -R dist/VidSaver.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname VidSaver -srcfolder dmg -ov -format UDZO "dist/VidSaver-${APP_VERSION}-mac-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VidSaver-${{ matrix.name }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/*.dmg
