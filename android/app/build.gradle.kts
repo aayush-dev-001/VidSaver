@@ -68,6 +68,18 @@ android {
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
+// GPL-3.0 (youtubedl-android) means the APK must carry its licenses: copy the repo's notices + license texts
+// into assets/licenses so Settings → Open-source licenses works offline.
+val licenseAssets = layout.buildDirectory.dir("generated/licenseAssets")
+val copyLicenses by tasks.registering(Copy::class) {
+    val repo = rootProject.projectDir.parentFile
+    from(repo) { include("LICENSE", "THIRD_PARTY_NOTICES.md") }
+    from(File(repo, "licenses")) { include("GPL-3.0.txt", "OFL-*.txt") }
+    into(licenseAssets.map { it.dir("licenses") })
+}
+android.sourceSets.getByName("main").assets.srcDir(licenseAssets)
+tasks.named("preBuild") { dependsOn(copyLicenses) }
+
 dependencies {
     val ytdl = "0.18.1"
     implementation("io.github.junkfood02.youtubedl-android:library:$ytdl")

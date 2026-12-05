@@ -39,7 +39,6 @@ private val LANGS = listOf(
     "ja" to "Japanese", "ko" to "Korean", "zh-Hans" to "Chinese",
 )
 
-private const val NOTICES = "https://github.com/aayush-dev-001/VidSaver/blob/main/THIRD_PARTY_NOTICES.md"
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, onOpenUrl: (String) -> Unit) {
@@ -50,6 +49,8 @@ fun SettingsScreen(vm: MainViewModel, onOpenUrl: (String) -> Unit) {
     val version by Engine.version.collectAsState()
     var updating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var licenses by remember { mutableStateOf(false) }
+    if (licenses) LicensesDialog(onDismiss = { licenses = false }, onOpenUrl = onOpenUrl)
     val appVersion = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
 
     Column(
@@ -134,7 +135,7 @@ fun SettingsScreen(vm: MainViewModel, onOpenUrl: (String) -> Unit) {
             )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GhostButton("Open-source licenses") { onOpenUrl(NOTICES) }
+                GhostButton("Open-source licenses") { licenses = true }
                 Spacer(Modifier.weight(1f))
                 Text("VidSaver $appVersion", style = T.mono, color = p.faint)
             }
